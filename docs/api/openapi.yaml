@@ -1,0 +1,254 @@
+openapi: 3.0.3
+info:
+  title: StellarPayroll Africa API
+  version: 1.0.0
+  description: Core API for payroll disbursement on the Stellar network
+
+servers:
+  - url: http://localhost:8080
+    description: Local dev
+  - url: https://api.stellarpayroll.africa
+    description: Production
+
+paths:
+  /api/v1/organizations:
+    post:
+      summary: Create organization
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrganizationRequest'
+      responses:
+        '201':
+          description: Organization created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+
+  /api/v1/employees:
+    get:
+      summary: List employees
+      tags: [Employees]
+      parameters:
+        - in: query
+          name: org_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Employee list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Employee'
+    post:
+      summary: Add employee
+      tags: [Employees]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEmployeeRequest'
+      responses:
+        '201':
+          description: Employee created
+
+  /api/v1/employees/bulk:
+    post:
+      summary: Bulk upload employees via CSV
+      tags: [Employees]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                org_id:
+                  type: string
+      responses:
+        '202':
+          description: Upload accepted
+
+  /api/v1/payroll:
+    post:
+      summary: Create payroll run
+      tags: [Payroll]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePayrollRequest'
+      responses:
+        '201':
+          description: Payroll run created
+
+  /api/v1/payroll/{id}/approve:
+    post:
+      summary: Approve payroll run (multi-sig step)
+      tags: [Payroll]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Approval recorded
+
+  /api/v1/payroll/{id}/execute:
+    post:
+      summary: Trigger disbursement
+      tags: [Payroll]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Disbursement started
+
+  /api/v1/payroll/{id}/status:
+    get:
+      summary: Get payroll run status
+      tags: [Payroll]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayrollStatus'
+
+  /api/v1/payroll/{id}/payslips:
+    get:
+      summary: Get payslip PDFs for a payroll run
+      tags: [Payroll]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payslip list
+
+components:
+  schemas:
+    CreateOrganizationRequest:
+      type: object
+      required: [name, country, tax_id]
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+          enum: [NG, GH, KE]
+        tax_id:
+          type: string
+
+    Organization:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+        stellar_account:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CreateEmployeeRequest:
+      type: object
+      required: [org_id, name, phone]
+      properties:
+        org_id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        national_id:
+          type: string
+
+    Employee:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        wallet_address:
+          type: string
+        status:
+          type: string
+          enum: [pending, onboarded, active]
+
+    CreatePayrollRequest:
+      type: object
+      required: [org_id, pay_date]
+      properties:
+        org_id:
+          type: string
+        pay_date:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              employee_id:
+                type: string
+              gross_amount:
+                type: number
+              currency:
+                type: string
+                enum: [USDC, NGN, GHS, KES]
+
+    PayrollStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [draft, pending_approval, approved, disbursing, completed, failed]
+        total_employees:
+          type: integer
+        paid:
+          type: integer
+        failed:
+          type: integer
+        stellar_tx_hash:
+          type: string

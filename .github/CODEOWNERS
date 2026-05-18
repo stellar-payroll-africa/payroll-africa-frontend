@@ -1,0 +1,5 @@
+# Default reviewers for all PRs
+* @stellarpayroll-africa/maintainers
+
+# Smart contracts require extra review
+contracts/ @stellarpayroll-africa/maintainers @stellarpayroll-africa/contract-reviewers
